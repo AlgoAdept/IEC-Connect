@@ -1,6 +1,8 @@
+import dotenv from "dotenv";
+dotenv.config();
+
 import express from "express";
 import mongoose from "mongoose";
-import dotenv from "dotenv";
 import cors from "cors";
 import userRoutes from "./routes/userRoutes.js";
 import cookieParser from "cookie-parser";
@@ -8,40 +10,22 @@ import dashboardRoutes from "./routes/dashboardRoutes.js";
 import proposalRoutes from "./routes/proposalRoutes.js";
 import reviewerRoutes from "./routes/reviewerRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
+import adminDataRoutes from "./routes/adminDataRoutes.js";
 import documentRoutes from "./routes/documentRoutes.js";
+
 import scrutinyRoutes from "./routes/scrutinyRoutes.js";
+import publicRoutes from "./routes/publicRoutes.js";
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
 
-dotenv.config();
 
-const allowedOrigins = [
-  "https://ethixportal.netlify.app",
-  "http://localhost:5173"
-];
-
-app.use((req, res, next) => {
-  const origin = req.headers.origin;
-
-  if (allowedOrigins.includes(origin)) {
-    res.setHeader("Access-Control-Allow-Origin", origin);
-    res.setHeader("Access-Control-Allow-Credentials", "true");
-    res.setHeader(
-      "Access-Control-Allow-Headers",
-      "Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Field-Path, X-File-Name"
-    );
-    res.setHeader(
-      "Access-Control-Allow-Methods",
-      "GET, POST, PUT, PATCH, DELETE, OPTIONS"
-    );
-  }
-
-  if (req.method === "OPTIONS") {
-    return res.sendStatus(204);
-  }
-
-  next();
-});
+// Serve static files from uploads directory
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 app.use(express.json({ limit: "50mb" }));
 app.use(cookieParser());
@@ -49,14 +33,18 @@ app.use(cookieParser());
 const allowedOrigin = process.env.ALLOWED_ORIGIN;
 
 console.log("Allowed Origin:", allowedOrigin);
+console.log("Allowed Origin:", process.env.MONGO_URI);
 
 app.use(cors({
   origin: (origin, callback) => {
-    console.log("Incoming Request Origin:", origin);
-    if (origin === allowedOrigin || !origin) {
+    // Normalize origins by removing trailing slashes for comparison
+    const normalizedOrigin = origin ? origin.replace(/\/$/, "") : null;
+    const normalizedAllowed = allowedOrigin ? allowedOrigin.replace(/\/$/, "") : null;
+
+    if (!origin || normalizedOrigin === normalizedAllowed) {
       callback(null, true);
     } else {
-      console.log(`Blocked by CORS: ${origin}`);
+      console.log(`Blocked by CORS. Incoming: ${origin}, Allowed: ${allowedOrigin}`);
       callback(new Error('Not allowed by CORS'));
     }
   },
@@ -65,14 +53,22 @@ app.use(cors({
   allowedHeaders: ['Origin', 'X-Requested-With', 'Content-Type', 'Accept', 'Authorization', 'X-Field-Path', 'X-File-Name']
 }));
 
+// Diagnostic / Health Check Routes
+app.get("/", (req, res) => res.json({ message: "EthixPortal API is live", env: process.env.NODE_ENV }));
+app.get("/api", (req, res) => res.json({ message: "API endpoint reachable" }));
+
 
 app.use("/api/users", userRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/proposals", proposalRoutes);
 app.use("/api/reviewer", reviewerRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/admin-data", adminDataRoutes);
 app.use("/api/documents", documentRoutes);
+
 app.use("/api/scrutiny", scrutinyRoutes);
+app.use("/api/public", publicRoutes);
+const PORT = process.env.PORT || 3000;
 
 mongoose.connect(process.env.MONGO_URI, {
   useNewUrlParser: true,
@@ -80,10 +76,9 @@ mongoose.connect(process.env.MONGO_URI, {
 })
   .then(() => {
     console.log("MongoDB connected");
-    app.listen(3000, () => console.log("Server running on port 3000"));
+    app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
   })
   .catch(err => console.log(err));
-
 
 
 

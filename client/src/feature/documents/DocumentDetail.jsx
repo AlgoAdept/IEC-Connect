@@ -11,14 +11,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import { FileText, ArrowLeft, Download, MessageSquare } from "lucide-react";
+import { FileText, ArrowLeft, Download, MessageSquare, CreditCard, Upload, Eye, CheckCircle2 } from "lucide-react";
 
 import {
-  AdministrativeForm,
-  ResearchForm,
-  ParticipantForm,
-  ConsentDataForm,
-  DeclarationForm,
+  SectionAForm,
+  SectionBForm,
+  SectionCForm,
+  SectionDForm,
+  SectionEForm,
+  SectionFForm,
 } from "../proposals/forms/Forms";
 import ResearchPaperView from "./ResearchPaperView";
 
@@ -34,6 +35,8 @@ export default function DocumentDetail() {
     text: "",
     decision: "revision_required"
   });
+
+  const [uploadingProof, setUploadingProof] = useState(false);
 
   const methods = useForm({
     defaultValues: {},
@@ -73,8 +76,67 @@ export default function DocumentDetail() {
       case "revision_required": return "bg-orange-100 text-orange-800 hover:bg-orange-100";
       case "rejected": return "bg-red-100 text-red-800 hover:bg-red-100";
       case "submitted": return "bg-blue-100 text-blue-800 hover:bg-blue-100";
+      case "fees_pending": return "bg-pink-100 text-pink-800 hover:bg-pink-100";
       case "under_review": return "bg-purple-100 text-purple-800 hover:bg-purple-100";
       default: return "bg-gray-100 text-gray-800 hover:bg-gray-100";
+    }
+  };
+
+  const getPaymentStatusColor = (status) => {
+    switch (status) {
+      case "Payment Verified": return "border-green-500 text-green-600 bg-green-50";
+      case "Under Verification": return "border-amber-500 text-amber-600 bg-amber-50";
+      case "Rejected": return "border-red-500 text-red-600 bg-red-50";
+      case "Payment Pending": return "border-slate-300 text-slate-500 bg-slate-50";
+      default: return "border-slate-300 text-slate-500 bg-slate-50";
+    }
+  };
+
+  const getAccountNumber = (category) => {
+    if (category?.includes("Pharma") || category?.includes("Clinical") || category?.includes("Biomedical")) return "0458104000255486";
+    if (category?.includes("PG Student") || category?.includes("Other Academic")) return "0458104000229821";
+    return "N/A";
+  };
+
+  const handlePaymentProofUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    setUploadingProof(true);
+    try {
+      await api.post(`/proposals/${id}/payment-proof`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      toast.success("Payment proof uploaded successfully. Admin will verify it shortly.");
+      // Refresh proposal data
+      const res = await api.get(`/proposals/${id}`);
+      setProposal(res.data);
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Upload failed");
+    } finally {
+      setUploadingProof(false);
+    }
+  };
+
+  const openPaymentProof = async () => {
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch(
+        `${import.meta.env.VITE_API_BASE_URL}/proposals/${id}/payment-proof`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      if (!res.ok) throw new Error("Could not load receipt");
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const win = window.open(blobUrl, "_blank");
+      if (win) setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to open payment receipt. Please try again.");
     }
   };
 
@@ -226,6 +288,119 @@ export default function DocumentDetail() {
 
       <Separator />
 
+      {/* Fee & Payment Section */}
+      <Card className="border-l-4 border-l-purple-500 shadow-sm bg-purple-50/10">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <CreditCard className="h-5 w-5 text-purple-600" />
+            Review Fee & Payment Tracking
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="space-y-1">
+              <Label className="text-slate-500 text-xs uppercase tracking-wider">Fee Category</Label>
+              <p className="font-semibold text-slate-700">{proposal.feeCategory || "N/A"}</p>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-slate-500 text-xs uppercase tracking-wider">Base Fee</Label>
+              <p className="font-semibold text-slate-700">₹{proposal.baseFee || 0}</p>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-slate-500 text-xs uppercase tracking-wider">GST (0%)</Label>
+              <p className="font-semibold text-slate-700">₹{proposal.gstAmount || 0}</p>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-slate-500 text-xs uppercase tracking-wider">Total Payable</Label>
+              <p className="font-bold text-purple-700 text-lg">₹{proposal.totalPayable || 0}</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 p-3 rounded-lg bg-white border border-slate-200 flex-wrap">
+            <div className="font-medium text-slate-600">Payment Status:</div>
+            <Badge variant="outline" className={getPaymentStatusColor(proposal.paymentStatus)}>
+              {proposal.paymentStatus?.toUpperCase() || "PENDING"}
+            </Badge>
+            {proposal.paymentStatus === "Rejected" && (
+              <span className="text-sm text-red-600 font-bold">Reason: {proposal.rejectionReason}</span>
+            )}
+          </div>
+
+          {proposal.totalPayable > 0 ? (
+            <>
+              {/* Bank Details */}
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+                  Bank Details for Transfer
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="text-slate-500 text-xs">Account Name:</span>
+                    <p className="font-medium">Dean, Dr. Vasantrao Pawar Medical College, Nashik</p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 text-xs">Bank Name:</span>
+                    <p className="font-medium">IDBI Bank, M.G. Road, Nashik</p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 text-xs">IFS Code:</span>
+                    <p className="font-medium">IBKL0000458</p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 text-xs">Account Number:</span>
+                    <p className="font-bold text-blue-700 select-all">{getAccountNumber(proposal.feeCategory)}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Researcher Upload Section */}
+              {user?.role === "researcher" && (proposal.paymentStatus === "Payment Pending" || proposal.paymentStatus === "Rejected") && (
+                <div className="space-y-3 pt-2">
+                  <Label className="font-semibold block">Step 2: Upload Payment Proof (PDF/Image)</Label>
+                  <p className="text-xs text-slate-500">After bank transfer, upload your receipt here for admin verification.</p>
+                  <div className="flex items-center gap-4">
+                    <input
+                      type="file"
+                      id="paymentProof"
+                      className="hidden"
+                      accept="application/pdf,image/*"
+                      onChange={handlePaymentProofUpload}
+                    />
+                    <Button
+                      onClick={() => document.getElementById('paymentProof').click()}
+                      className="bg-purple-600 hover:bg-purple-700 gap-2 h-10 px-6 rounded-xl shadow-sm"
+                      disabled={uploadingProof}
+                    >
+                      <Upload className="h-4 w-4" /> {uploadingProof ? "Uploading..." : "Upload Proof"}
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* View Proof Button */}
+              {proposal.paymentProofUrl && (
+                <div className="pt-2">
+                  <Button
+                    variant="outline"
+                    onClick={openPaymentProof}
+                    className="gap-2 border-slate-200 hover:bg-slate-50"
+                  >
+                    <Eye className="h-4 w-4 text-purple-600" /> View Uploaded Receipt
+                  </Button>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="flex items-center gap-2 text-green-700 bg-green-50 p-4 rounded-xl border border-green-200">
+              <CheckCircle2 className="h-5 w-5" />
+              <span className="font-semibold">No review fee applicable for this proposal.</span>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Separator />
+
       {/* Read-Only Proposal Details */}
       <Card>
         <CardHeader>
@@ -242,13 +417,14 @@ export default function DocumentDetail() {
                 <ResearchPaperView proposal={proposal} />
               </div>
             )}
-            <Tabs defaultValue="administrative" className="w-full">
-              <TabsList className="grid w-full grid-cols-2 lg:grid-cols-5 mb-8 h-auto">
-                <TabsTrigger value="administrative">Administrative</TabsTrigger>
-                <TabsTrigger value="research">Research</TabsTrigger>
-                <TabsTrigger value="participant">Participant</TabsTrigger>
-                <TabsTrigger value="consent">Consent & Data</TabsTrigger>
-                <TabsTrigger value="declaration">Declaration</TabsTrigger>
+            <Tabs defaultValue="sectionA" className="w-full">
+              <TabsList className="grid w-full grid-cols-2 lg:grid-cols-6 mb-8 h-auto">
+                <TabsTrigger value="sectionA">Basic Info</TabsTrigger>
+                <TabsTrigger value="sectionB">Budget</TabsTrigger>
+                <TabsTrigger value="sectionC">Overview</TabsTrigger>
+                <TabsTrigger value="sectionD">Methodology</TabsTrigger>
+                <TabsTrigger value="sectionE">Ethics</TabsTrigger>
+                <TabsTrigger value="sectionF">Documents</TabsTrigger>
               </TabsList>
 
               <div className="mt-6">
@@ -269,26 +445,28 @@ export default function DocumentDetail() {
                   }
                 `}</style>
 
-                  <TabsContent value="administrative" className="space-y-8">
-                    <AdministrativeForm step={1} onFileUpload={() => { }} readOnly={true} />
-                    <Separator className="my-8" />
-                    <AdministrativeForm step={2} onFileUpload={() => { }} readOnly={true} />
+                  <TabsContent value="sectionA">
+                    <SectionAForm readOnly={true} />
                   </TabsContent>
 
-                  <TabsContent value="research">
-                    <ResearchForm onFileUpload={() => { }} readOnly={true} />
+                  <TabsContent value="sectionB">
+                    <SectionBForm readOnly={true} />
                   </TabsContent>
 
-                  <TabsContent value="participant">
-                    <ParticipantForm onFileUpload={() => { }} readOnly={true} />
+                  <TabsContent value="sectionC">
+                    <SectionCForm readOnly={true} />
                   </TabsContent>
 
-                  <TabsContent value="consent">
-                    <ConsentDataForm onFileUpload={() => { }} readOnly={true} />
+                  <TabsContent value="sectionD">
+                    <SectionDForm readOnly={true} />
                   </TabsContent>
 
-                  <TabsContent value="declaration">
-                    <DeclarationForm onFileUpload={() => { }} readOnly={true} />
+                  <TabsContent value="sectionE">
+                    <SectionEForm readOnly={true} />
+                  </TabsContent>
+
+                  <TabsContent value="sectionF">
+                    <SectionFForm onFileUpload={() => { }} readOnly={true} />
                   </TabsContent>
                 </fieldset>
               </div>

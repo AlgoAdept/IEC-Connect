@@ -21,7 +21,7 @@ export const researcherDashboard = async (req, res) => {
     }),
     actionRequired: await Proposal.countDocuments({
       researcher: researcherId,
-      status: "revision_required"
+      status: { $in: ["revision_required", "fees_pending"] }
     })
   };
 

@@ -16,7 +16,9 @@ const userSchema = new mongoose.Schema(
       enum: ["researcher", "reviewer", "admin", "scrutiny"],
       default: "researcher"
     },
-    shortCode: { type: String, unique: true, sparse: true }
+    shortCode: { type: String, unique: true, sparse: true },
+    resetPasswordToken: { type: String },
+    resetPasswordExpires: { type: Date }
   },
   { timestamps: true }
 );

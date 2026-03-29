@@ -3,7 +3,11 @@ import {
   getAllReviewers,
   getProposalsForAssignment,
   assignReviewers,
-  verifyProposal
+  verifyProposal,
+  verifyPayment,
+  rejectPayment,
+  returnProposal,
+  rejectProposal,
 } from "../controllers/adminController.js";
 import { authenticate } from "../middleware/authMiddleware.js";
 import { authorizeRoles } from "../middleware/roleMiddleware.js";
@@ -36,6 +40,35 @@ router.post(
   authenticate,
   authorizeRoles("admin"),
   assignReviewers
+);
+
+/* ── Fee management ── */
+router.post(
+  "/proposals/:id/verify-payment",
+  authenticate,
+  authorizeRoles("admin"),
+  verifyPayment
+);
+
+router.post(
+  "/proposals/:id/reject-payment",
+  authenticate,
+  authorizeRoles("admin"),
+  rejectPayment
+);
+
+router.post(
+  "/proposals/:id/return",
+  authenticate,
+  authorizeRoles("admin"),
+  returnProposal
+);
+
+router.post(
+  "/proposals/:id/reject",
+  authenticate,
+  authorizeRoles("admin"),
+  rejectProposal
 );
 
 export default router;

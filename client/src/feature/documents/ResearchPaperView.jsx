@@ -1,24 +1,42 @@
-import React from "react";
-import {
-    Calendar,
-    Building2,
-    FileQuestion,
-    Target,
-    FlaskConical,
-    ClipboardList,
-    Download
-} from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Download, FileText, User, Building2 } from "lucide-react";
 import { jsPDF } from "jspdf";
 import * as htmlToImage from 'html-to-image';
 import { toast } from "sonner";
+import { PDFDocument } from 'pdf-lib';
 
 const ResearchPaperView = ({ proposal, autoDownload = false, onDownloadComplete = () => { } }) => {
-    if (!proposal) return null;
+    const [protocolUrl, setProtocolUrl] = useState(null);
 
-    const paperId = `research-paper-content-${proposal._id}`;
+    useEffect(() => {
+        if (proposal?.sectionF?.detailedProtocol) {
+            try {
+                let base64String = proposal.sectionF.detailedProtocol;
+                if (base64String.includes(',')) {
+                    base64String = base64String.split(',')[1];
+                }
+                const byteCharacters = atob(base64String);
+                const byteNumbers = new Array(byteCharacters.length);
+                for (let i = 0; i < byteCharacters.length; i++) {
+                    byteNumbers[i] = byteCharacters.charCodeAt(i);
+                }
+                const byteArray = new Uint8Array(byteNumbers);
+                const blob = new Blob([byteArray], { type: "application/pdf" });
+                const blobUrl = URL.createObjectURL(blob);
+                setProtocolUrl(blobUrl);
+            } catch (err) {
+                console.error("Error creating protocol URL:", err);
+            }
+        }
+        return () => {
+            if (protocolUrl) URL.revokeObjectURL(protocolUrl);
+        }
+    }, [proposal?.sectionF?.detailedProtocol]);
 
-    React.useEffect(() => {
-        if (autoDownload) {
+    const paperId = `research-paper-content-${proposal?._id}`;
+
+    useEffect(() => {
+        if (autoDownload && proposal) {
             const timer = setTimeout(() => {
                 downloadPaper();
             }, 1500); // Wait a bit longer for all styles/fonts
@@ -26,7 +44,9 @@ const ResearchPaperView = ({ proposal, autoDownload = false, onDownloadComplete 
         }
     }, [autoDownload, proposal]);
 
-    const { administrative, research, participant, consentData, createdAt } = proposal;
+    if (!proposal) return null;
+
+    const { sectionA, createdAt } = proposal;
 
     const formatDate = (date) => {
         if (!date) return "N/A";
@@ -44,7 +64,7 @@ const ResearchPaperView = ({ proposal, autoDownload = false, onDownloadComplete 
             return;
         }
 
-        const downloadToast = toast.loading("Generating professional A4 document...");
+        const downloadToast = toast.loading("Generating professional Research Document...");
 
         try {
             await document.fonts.ready;
@@ -86,13 +106,45 @@ const ResearchPaperView = ({ proposal, autoDownload = false, onDownloadComplete 
                 heightLeft -= pageHeight;
             }
 
-            const fileName = (proposal.title || "Research_Paper")
+            const fileName = (proposal.title || "Research_Document")
                 .replace(/[^a-z0-9]/gi, '_')
                 .substring(0, 50);
 
-            pdf.save(`${fileName}.pdf`);
+            let finalPdfBytes = pdf.output('arraybuffer');
 
-            toast.success("A4 PDF generated successfully", { id: downloadToast });
+            // Merge with the protocol PDF if available
+            if (proposal.sectionF?.detailedProtocol) {
+                try {
+                    const mergedPdf = await PDFDocument.create();
+                    
+                    const coverDoc = await PDFDocument.load(finalPdfBytes);
+                    const coverPages = await mergedPdf.copyPages(coverDoc, coverDoc.getPageIndices());
+                    coverPages.forEach(page => mergedPdf.addPage(page));
+
+                    let base64String = proposal.sectionF.detailedProtocol;
+                    if (base64String.includes(',')) base64String = base64String.split(',')[1];
+                    const protocolBytes = Uint8Array.from(atob(base64String), c => c.charCodeAt(0));
+                    
+                    const protocolDoc = await PDFDocument.load(protocolBytes);
+                    const protocolPages = await mergedPdf.copyPages(protocolDoc, protocolDoc.getPageIndices());
+                    protocolPages.forEach(page => mergedPdf.addPage(page));
+
+                    finalPdfBytes = await mergedPdf.save();
+                } catch (mergeErr) {
+                    console.error("PDF-lib merge failed:", mergeErr);
+                    toast.error("Failed to append the protocol. Generating cover pages only.", { id: downloadToast });
+                }
+            }
+
+            const blob = new Blob([finalPdfBytes], { type: "application/pdf" });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `${fileName}.pdf`;
+            a.click();
+            window.URL.revokeObjectURL(url);
+
+            toast.success("Document downloaded successfully", { id: downloadToast });
             onDownloadComplete();
         } catch (err) {
             console.error("PDF generation failed:", err);
@@ -102,7 +154,7 @@ const ResearchPaperView = ({ proposal, autoDownload = false, onDownloadComplete 
     };
 
     return (
-        <div className="relative group w-full flex flex-col items-center">
+        <div className="relative group w-full flex flex-col items-center pb-20">
             {/* Action Bar (Only visible in viewer, not PDF) */}
             <button
                 id="document-pdf-download-btn"
@@ -116,108 +168,126 @@ const ResearchPaperView = ({ proposal, autoDownload = false, onDownloadComplete 
                 </span>
             </button>
 
-            {/* The actual paper content */}
+            {/* The actual paper cover content */}
             <div
                 id={paperId}
-                className="bg-white max-w-[1200px] w-full my-4 p-10 border border-slate-100"
+                className="bg-white max-w-[1200px] w-full mt-4 mb-8 p-10 border border-slate-100 shadow-sm"
                 style={{
                     color: '#000000',
                     backgroundColor: '#ffffff',
                     fontFamily: 'serif',
-                    fontSize: '10px',
-                    lineHeight: '1.4'
+                    fontSize: '12px',
+                    lineHeight: '1.5'
                 }}
             >
-                {/* Journal Header */}
+                {/* Header */}
                 <div className="text-center mb-8 border-b border-slate-900 pb-6">
-                    <div className="uppercase tracking-[.4em] text-[8px] font-sans text-slate-400 mb-4 font-bold">
-                        Institutional Ethics Committee • official Document
+                    <div className="uppercase tracking-[.3em] text-[10px] font-sans text-slate-500 mb-4 font-bold flex items-center justify-center gap-2">
+                        <Building2 className="h-4 w-4" />
+                        {sectionA?.nameOfOrganization || "Institutional Ethics Committee"}
                     </div>
-                    <h1 className="text-lg font-bold text-slate-900 mb-4 px-2">
-                        {proposal.title || administrative?.studyTitle || "RESEARCH PROPOSAL"}
+                    <h1 className="text-2xl font-bold text-slate-900 mb-4 px-2 uppercase leading-snug">
+                        {sectionA?.titleOfTheStudy || proposal.title || "RESEARCH PROPOSAL"}
                     </h1>
-
-                    <div className="flex justify-center gap-x-6 text-[9px] font-sans text-slate-600">
-                        {administrative?.organization && <span>{administrative.organization}</span>}
+                    <div className="flex justify-center flex-wrap gap-x-6 gap-y-2 text-[11px] font-sans font-semibold text-slate-700">
+                        <span>IEC: {sectionA?.nameOfEthicsCommittee || "N/A"}</span>
                         <span>CERTIFIED: {formatDate(createdAt)}</span>
+                        <span>PROTOCOL NO: {sectionA?.protocolNumber || "N/A"}</span>
                     </div>
                 </div>
 
-                <div className="space-y-6">
-                    {proposal.summary && (
-                        <section>
-                            <h4 className="font-sans font-bold text-[8px] uppercase tracking-widest text-slate-400 mb-2">Abstract</h4>
-                            <div className="text-[10px] leading-relaxed text-slate-800 italic">{proposal.summary}</div>
-                        </section>
-                    )}
-
-                    {/* Taxonomy / Parameters */}
-                    <div className="flex flex-wrap gap-2 py-4 border-y border-slate-50">
-                        {["IEC_APPROVED", research?.studyDesign, research?.fundingSource, participant?.riskAssessment && `${participant.riskAssessment}_RISK`]
-                            .filter(Boolean)
-                            .map(label => (
-                                <span key={label} className="bg-slate-50 text-slate-500 border border-slate-200 px-3 py-1 rounded text-[10px] font-sans font-bold uppercase tracking-wider">
-                                    {label}
-                                </span>
-                            ))
-                        }
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-6">
-                        {proposal.objectives && (
-                            <section>
-                                <h4 className="font-sans font-bold text-[9px] uppercase tracking-wider text-slate-900 mb-1">Objectives</h4>
-                                <div className="text-[10px] text-slate-700 whitespace-pre-wrap">{proposal.objectives}</div>
-                            </section>
-                        )}
-
-                        <section>
-                            <h4 className="font-sans font-bold text-[9px] uppercase tracking-wider text-slate-900 mb-1">Methodology</h4>
-                            <div className="text-[10px] text-slate-700">
-                                {research?.studyDesign && <p className="font-bold italic">Design: {research.studyDesign}</p>}
-                                {proposal.methodology && <div className="whitespace-pre-wrap">{proposal.methodology}</div>}
+                <div className="space-y-10 px-4">
+                    {/* Basic Research Details */}
+                    <section>
+                        <div className="flex items-center gap-2 mb-4 border-b border-slate-200 pb-2">
+                            <FileText className="h-5 w-5 text-slate-800" />
+                            <h2 className="font-sans font-bold text-sm uppercase tracking-wider text-slate-900">
+                                Basic Research Details
+                            </h2>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-6 font-sans">
+                            <div>
+                                <span className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Acronym / Short Title</span>
+                                <span className="text-slate-900 font-medium text-sm">{sectionA?.acronymShortTitle || "N/A"}</span>
                             </div>
-                        </section>
-
-                        <section>
-                            <div className="flex items-center gap-2 mb-4">
-                                <ClipboardList className="h-5 w-5 text-slate-900" />
-                                <h4 className="font-sans font-bold text-sm uppercase tracking-wider text-slate-900">Ethical Framework</h4>
+                            <div>
+                                <span className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Type of Research</span>
+                                <span className="text-slate-900 font-medium text-sm">{sectionA?.typeOfResearch?.join(', ') || "N/A"}</span>
                             </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pl-7 font-sans">
-                                <div className="p-4 bg-slate-50 rounded border border-slate-100">
-                                    <span className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Risk Profile</span>
-                                    <span className="text-slate-900 font-medium">{participant?.riskAssessment || "Low"} Risk Level</span>
-                                </div>
-                                <div className="p-4 bg-slate-50 rounded border border-slate-100">
-                                    <span className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Participant Consent</span>
-                                    <span className="text-slate-900 font-medium">{consentData?.waiverRequest ? "Exempt / Waiver" : "Direct Participation"}</span>
-                                </div>
+                            <div>
+                                <span className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Type of Project</span>
+                                <span className="text-slate-900 font-medium text-sm">{sectionA?.typeOfProject || "N/A"}</span>
                             </div>
-                        </section>
+                            <div>
+                                <span className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Type of Review Requested</span>
+                                <span className="text-slate-900 font-medium text-sm">{sectionA?.typeOfReviewRequested || "N/A"}</span>
+                            </div>
+                            <div>
+                                <span className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Duration of the Study</span>
+                                <span className="text-slate-900 font-medium text-sm">{sectionA?.durationOfStudy || "N/A"}</span>
+                            </div>
+                            <div>
+                                <span className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Submission Date</span>
+                                <span className="text-slate-900 font-medium text-sm">{formatDate(sectionA?.dateOfSubmission)}</span>
+                            </div>
+                        </div>
+                    </section>
 
-                        {proposal.expectedOutcome && (
-                            <section>
-                                <div className="flex items-center gap-2 mb-4">
-                                    <FileQuestion className="h-5 w-5 text-slate-900" />
-                                    <h4 className="font-sans font-bold text-sm uppercase tracking-wider text-slate-900">Potential Impact</h4>
-                                </div>
-                                <div className="text-[12px] text-slate-700 italic pl-7 whitespace-pre-wrap">
-                                    {proposal.expectedOutcome}
-                                </div>
-                            </section>
-                        )}
-                    </div>
+                    {/* Investigators Information */}
+                    <section>
+                        <div className="flex items-center gap-2 mb-4 border-b border-slate-200 pb-2">
+                            <User className="h-5 w-5 text-slate-800" />
+                            <h2 className="font-sans font-bold text-sm uppercase tracking-wider text-slate-900">
+                                Investigators Information
+                            </h2>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-6 font-sans bg-slate-50 p-6 rounded border border-slate-100">
+                            <div>
+                                <span className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Principal Investigator</span>
+                                <span className="text-slate-900 font-bold text-base">{sectionA?.nameOfPrincipalInvestigator || "N/A"}</span>
+                            </div>
+                            <div>
+                                <span className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Department / Division</span>
+                                <span className="text-slate-900 font-medium text-sm">{sectionA?.departmentDivision || "N/A"}</span>
+                            </div>
+                            <div>
+                                <span className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Studies as PI</span>
+                                <span className="text-slate-900 font-medium text-sm">{sectionA?.piStudiesCount ?? "0"}</span>
+                            </div>
+                            <div>
+                                <span className="block text-[10px] text-slate-400 font-bold uppercase mb-1">Studies as Co-PI</span>
+                                <span className="text-slate-900 font-medium text-sm">{sectionA?.coPiStudiesCount ?? "0"}</span>
+                            </div>
+                        </div>
+                    </section>
                 </div>
 
-                <div className="mt-10 pt-6 border-t border-slate-100 text-center flex flex-col items-center">
-                    <div className="text-[8px] font-sans text-slate-300 uppercase tracking-widest font-medium">
-                        Official Archive copy • IEC APPROVED • Reference: {proposal._id.toString().toUpperCase()}
+                <div className="mt-16 pt-8 border-t border-slate-200 text-center flex flex-col items-center">
+                    <div className="text-[10px] font-sans text-slate-400 uppercase tracking-widest font-bold">
+                        Official Archive Copy • Reference: {proposal._id.toString().toUpperCase()}
                     </div>
                 </div>
             </div>
+
+            {/* In-Browser Protocol Viewer (Not captured by htmlToImage) */}
+            {protocolUrl && !autoDownload && (
+                <div className="w-full max-w-[1200px] mt-8 bg-white border border-slate-200 shadow-sm p-4 rounded-xl">
+                    <div className="flex items-center gap-2 mb-4 border-b border-slate-200 pb-4">
+                        <FileText className="h-6 w-6 text-slate-800" />
+                        <h2 className="font-sans font-bold text-lg uppercase tracking-wider text-slate-900">
+                            Copy of Protocol
+                        </h2>
+                    </div>
+                    <iframe
+                        src={protocolUrl}
+                        className="w-full h-[1000px] border-none rounded-lg"
+                        title="Copy of Protocol"
+                    ></iframe>
+                </div>
+            )}
         </div>
     );
 };
 
 export default ResearchPaperView;
+

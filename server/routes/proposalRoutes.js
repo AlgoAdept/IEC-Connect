@@ -9,6 +9,9 @@ import {
   getProposalForReview,
   addReviewComment,
   downloadDocuments,
+  uploadPaymentProof,
+  downloadPaymentProof,
+  withdrawProposal,
 } from "../controllers/proposalController.js";
 import { authenticate, optionalAuthenticate } from "../middleware/authMiddleware.js";
 import { authorizeRoles } from "../middleware/roleMiddleware.js";
@@ -38,6 +41,14 @@ router.post(
   uploadDocument
 );
 
+router.post(
+  "/:proposalId/payment-proof",
+  authenticate,
+  authorizeRoles("researcher"),
+  upload.single("file"),
+  uploadPaymentProof
+);
+
 router.get(
   "/:id",
   optionalAuthenticate,
@@ -48,6 +59,12 @@ router.get(
   "/:id/download",
   authenticate,
   downloadDocuments
+);
+ 
+router.get(
+  "/:id/payment-proof",
+  authenticate,
+  downloadPaymentProof
 );
 
 router.put(
@@ -62,6 +79,13 @@ router.post(
   authenticate,
   authorizeRoles("researcher"),
   resubmitProposal
+);
+
+router.post(
+  "/:id/withdraw",
+  authenticate,
+  authorizeRoles("researcher"),
+  withdrawProposal
 );
 
 router.get("/:proposalId/review", authenticate, authorizeRoles("reviewer"), getProposalForReview);

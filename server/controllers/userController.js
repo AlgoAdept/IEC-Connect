@@ -1,6 +1,9 @@
 import User from "../models/User.js";
+import Proposal from "../models/Proposal.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import crypto from "crypto";
+import nodemailer from "nodemailer";
 
 export const registerUser = async (req, res) => {
   try {
@@ -105,5 +108,95 @@ export const refreshToken = async (req, res) => {
     res.json({ accessToken: newAccessToken });
   } catch (err) {
     return res.sendStatus(403);
+  }
+};
+
+export const getPublicStats = async (req, res) => {
+  try {
+    const researchersCount = await User.countDocuments({ role: "researcher" });
+    const proposalsCount = await Proposal.countDocuments();
+    const approvedCount = await Proposal.countDocuments({ status: "approved" });
+    const approvalRate =
+      proposalsCount > 0 ? Math.round((approvedCount / proposalsCount) * 100) : 0;
+
+    res.json({
+      researchers: researchersCount,
+      proposals: proposalsCount,
+      approvalRate: approvalRate
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Error fetching public stats", error: error.message });
+  }
+};
+
+export const forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+    const user = await User.findOne({ email });
+    if (!user) return res.status(404).json({ message: "No account with that email exists" });
+
+    const resetToken = crypto.randomBytes(32).toString("hex");
+    user.resetPasswordToken = crypto.createHash("sha256").update(resetToken).digest("hex");
+    user.resetPasswordExpires = Date.now() + 15 * 60 * 1000;
+    await user.save();
+
+    const resetUrl = `${process.env.ALLOWED_ORIGIN || "http://localhost:5173"}/reset-password/${resetToken}`;
+
+    let transporter;
+    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+      return res.status(500).json({ message: "Server email is not configured. Please contact the administrator." });
+    }
+
+    transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
+      },
+    });
+
+    const message = {
+      from: `"EthixPortal" <${process.env.EMAIL_USER}>`,
+      to: user.email,
+      subject: "Password Reset Request",
+      html: `<div style="font-family: sans-serif; max-width: 500px; margin: auto; padding: 20px; border: 1px solid #e5e1ff; border-radius: 12px;">
+      <h2 style="color: #3d3654; margin-bottom: 20px;">Password Reset Request</h2>
+      <p style="color: #7c73a0; font-size: 16px;">You recently requested to reset your password for your EthixPortal account.</p>
+      <p style="color: #7c73a0; font-size: 16px;">Click the button below to reset it:</p>
+      <a href="${resetUrl}" style="display: inline-block; padding: 12px 24px; background-color: #8b7cf6; color: white; text-decoration: none; border-radius: 8px; font-weight: bold; margin: 20px 0;">Reset Password</a>
+      <p style="color: #7c73a0; font-size: 14px;">If you did not request a password reset, please ignore this email or contact support if you have questions.</p>
+      <p style="color: #a09ac0; font-size: 12px; margin-top: 30px;">This link will expire in 15 minutes.</p>
+      </div>`,
+    };
+
+    await transporter.sendMail(message);
+
+    res.json({ message: "Password reset link sent to your email" });
+  } catch (error) {
+    res.status(500).json({ message: "Error sending email", error: error.message });
+  }
+};
+
+export const resetPassword = async (req, res) => {
+  try {
+    const { token } = req.params;
+    const { password } = req.body;
+
+    const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
+    const user = await User.findOne({
+      resetPasswordToken: hashedToken,
+      resetPasswordExpires: { $gt: Date.now() },
+    });
+
+    if (!user) return res.status(400).json({ message: "Invalid or expired reset token" });
+
+    user.password = await bcrypt.hash(password, 10);
+    user.resetPasswordToken = undefined;
+    user.resetPasswordExpires = undefined;
+    await user.save();
+
+    res.json({ message: "Password reset successful" });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
   }
 };

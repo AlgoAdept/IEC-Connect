@@ -5,58 +5,89 @@ const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [status, setStatus] = useState("loading");
+  const [status, setStatus] = useState("loading"); // loading, authenticated, unauthenticated
+
+  const initAuth = async () => {
+    const token = localStorage.getItem("token");
+    const storedUser = localStorage.getItem("user");
+
+    if (!token || !storedUser) {
+      localStorage.clear();
+      setUser(null);
+      setStatus("unauthenticated");
+      return;
+    }
+
+    try {
+      // Set user from storage immediately before refreshing to avoid flickers
+      setUser(JSON.parse(storedUser));
+      setStatus("authenticated");
+
+      // Verify and refresh token
+      const res = await api.post("/users/refresh-token");
+      localStorage.setItem("token", res.data.accessToken);
+      // No need to set user again unless it changed, but let's be safe
+      localStorage.setItem("user", JSON.stringify(res.data.user));
+      localStorage.setItem("userRole", res.data.user.role);
+      setUser(res.data.user);
+    } catch (error) {
+      console.error("Auth initialization failed:", error);
+      localStorage.clear();
+      setUser(null);
+      setStatus("unauthenticated");
+    }
+  };
 
   useEffect(() => {
-    const initAuth = async () => {
-      const storedUser = localStorage.getItem("ethix_user");
-
-      if (!storedUser) {
-        setStatus("unauthenticated");
-        return;
-      }
-
-      try {
-        const res = await api.post("/users/refresh-token");
-
-        localStorage.setItem("ethix_token", res.data.accessToken);
-        setUser(JSON.parse(storedUser));
-        setStatus("authenticated");
-      } catch {
-        localStorage.removeItem("ethix_user");
-        localStorage.removeItem("ethix_token");
-        setStatus("unauthenticated");
-      }
-    };
-
     initAuth();
   }, []);
 
   const login = async (payload) => {
     const res = await api.post("/users/login", payload);
+    const { accessToken, user: userData } = res.data;
 
-    localStorage.setItem("ethix_token", res.data.accessToken);
-    localStorage.setItem("ethix_user", JSON.stringify(res.data.user));
+    localStorage.setItem("token", accessToken);
+    localStorage.setItem("user", JSON.stringify(userData));
+    localStorage.setItem("userRole", userData.role);
 
-    setUser(res.data.user);
+    setUser(userData);
     setStatus("authenticated");
   };
 
   const logout = async () => {
     try {
       await api.post("/users/logout");
-    } catch {}
+    } catch (err) {
+      console.error("Logout request failed:", err);
+    } finally {
+      localStorage.clear();
+      setUser(null);
+      setStatus("unauthenticated");
+    }
+  };
 
-    localStorage.clear();
-    setUser(null);
-    setStatus("unauthenticated");
+  const value = {
+    user,
+    userRole: user?.role,
+    userName: user?.name,
+    isAuthenticated: status === "authenticated",
+    status,
+    login,
+    logout,
+    refreshAuth: initAuth
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, status }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );
 }
 
-export const useAuth = () => useContext(AuthContext);
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error("useAuth must be used within an AuthProvider");
+  }
+  return context;
+};

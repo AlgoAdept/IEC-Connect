@@ -63,6 +63,9 @@ const proposalSchema = new mongoose.Schema(
             enum: [
                 "draft",
                 "submitted",
+                "returned",
+                "withdrawn",
+                "fees_pending",
                 "admin_verified",
                 "scrutiny_verified",
                 "under_review",
@@ -73,14 +76,23 @@ const proposalSchema = new mongoose.Schema(
             default: "draft",
             required: true
         },
-        comments: [
-            {
-                reviewer: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
-                text: { type: String, required: true },
-                decision: { type: String, enum: ["approved", "revision_required", "rejected"], required: true },
-                createdAt: { type: Date, default: Date.now }
-            }
-        ],
+        paymentStatus: {
+            type: String,
+            enum: ["Payment Pending", "Under Verification", "Payment Verified", "Rejected"],
+            default: "Payment Pending"
+        },
+        feeCategory: { type: String },
+        baseFee: { type: Number, default: 0 },
+        gstAmount: { type: Number, default: 0 },
+        totalPayable: { type: Number, default: 0 },
+        paymentProofUrl: { type: String },
+        rejectionReason: { type: String },
+        returnReason: { type: String },
+        paymentVerifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+        paymentVerifiedAt: { type: Date },
+        withdrawnAt: { type: Date },
+        withdrawnBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+
         administrative: {
             organization: { type: String },
             iecName: { type: String },
@@ -162,6 +174,79 @@ const proposalSchema = new mongoose.Schema(
         declaration: {
             agree: { type: Boolean, default: false },
             signatureFile: { type: String }
+        },
+
+        sectionA: {
+            nameOfOrganization: { type: String },
+            nameOfEthicsCommittee: { type: String },
+            nameOfPrincipalInvestigator: { type: String },
+            departmentDivision: { type: String },
+            dateOfSubmission: { type: Date },
+            typeOfResearch: [{ type: String }],
+            typeOfReviewRequested: { type: String },
+            typeOfProject: { type: String },
+            titleOfTheStudy: { type: String },
+            acronymShortTitle: { type: String },
+            protocolNumber: { type: String },
+            versionNumber: { type: String },
+            piStudiesCount: { type: Number },
+            coPiStudiesCount: { type: Number },
+            durationOfStudy: { type: String }
+        },
+        sectionB: {
+            totalEstimatedBudget: { type: Number },
+            budgetAtSite: { type: Number },
+            budgetInIndia: { type: Number },
+            budgetGlobally: { type: Number },
+            sponsorDetails: { type: String },
+            financialSupport: { type: Number },
+            grants: { type: Number },
+            industrySponsorship: { type: Number },
+            institutionalFunding: { type: Number },
+            selfFunding: { type: Number }
+        },
+        sectionC: {
+            backgroundOfStudy: { type: String },
+            scientificRationale: { type: String },
+            studyObjectives: { type: String },
+            hypothesis: { type: String },
+            expectedOutcomes: { type: String },
+            relevanceOfStudy: { type: String }
+        },
+        sectionD: {
+            studyDesign: { type: String },
+            sampleSize: { type: String },
+            samplingTechnique: { type: String },
+            inclusionCriteria: { type: String },
+            exclusionCriteria: { type: String },
+            studyProcedures: { type: String },
+            interventionDetails: { type: String },
+            dataCollectionMethods: { type: String },
+            studyDuration: { type: String },
+            studyLocation: [{ location: { type: String }, details: { type: String } }]
+        },
+        sectionE: {
+            riskToParticipants: { type: String },
+            benefitsToParticipants: { type: String },
+            compensation: { type: String },
+            confidentialityMeasures: { type: String },
+            dataStorage: { type: String },
+            privacyProtection: { type: String },
+            adverseEventManagement: { type: String },
+            safetyMonitoring: { type: String },
+            publicationPlans: { type: String },
+            benefitSharing: { type: String },
+            intellectualPropertyRights: { type: String }
+        },
+        sectionF: {
+            coverLetter: { type: String },
+            cvInvestigators: { type: String },
+            ecFeeReceipt: { type: String },
+            otherAdminDocs: { type: String },
+            detailedProtocol: { type: String },
+            investigatorsBrochure: { type: String },
+            pisIcf: { type: String },
+            otherProposalDocs: { type: String }
         },
 
         summary: { type: String },

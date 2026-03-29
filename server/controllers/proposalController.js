@@ -1,4 +1,5 @@
 import Proposal from "../models/Proposal.js";
+import { getFeeInfo } from "./adminController.js";
 
 export const saveDraft = async (req, res) => {
   try {
@@ -45,12 +46,48 @@ export const submitProposal = async (req, res) => {
       proposal.title = proposal.administrative.studyTitle;
     }
 
+    // ── Fee logic ──────────────────────────────────────────────────────────
+    // Only calculate fees on FIRST submission (draft → submitted).
+    // If the proposal is being resubmitted after a return/revision,
+    // the fee was already decided — don't reset it.
+    const isFirstSubmission = proposal.status === "draft";
+    const alreadyPaidOrFree =
+      proposal.paymentStatus === "Payment Verified" || proposal.totalPayable === 0;
+
+    if (isFirstSubmission) {
+      // Fresh submission: calculate and apply fees
+      const feeInfo = getFeeInfo(proposal.toObject());
+      proposal.feeCategory = feeInfo.feeCategory;
+      proposal.baseFee = feeInfo.baseFee;
+      proposal.gstAmount = feeInfo.gstAmount;
+      proposal.totalPayable = feeInfo.totalPayable;
+
+      if (proposal.totalPayable === 0) {
+        proposal.paymentStatus = "Payment Verified";
+      } else {
+        proposal.paymentStatus = "Payment Pending";
+        proposal.status = "fees_pending";
+      }
+    }
+    // For resubmissions (returned / revision_required): leave fee fields untouched.
+    // ──────────────────────────────────────────────────────────────────────────
+
     console.log("Before update - current status:", proposal.status);
 
-    // Auto-transition to under_review if reviewers are already assigned
-    if (proposal.reviewers && proposal.reviewers.length > 0) {
-      proposal.status = "under_review";
+    // Auto-transition to submitted (or under_review) if fee is cleared
+    if (isFirstSubmission || alreadyPaidOrFree) {
+      const feeCleared =
+        proposal.paymentStatus === "Payment Verified" || proposal.totalPayable === 0;
+
+      if (feeCleared) {
+        if (proposal.reviewers && proposal.reviewers.length > 0) {
+          proposal.status = "under_review";
+        } else {
+          proposal.status = "submitted";
+        }
+      }
     } else {
+      // Resubmission after return/revision — always land in submitted
       proposal.status = "submitted";
     }
 
@@ -61,6 +98,59 @@ export const submitProposal = async (req, res) => {
   } catch (error) {
     console.error("Submit error:", error);
     res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
+export const uploadPaymentProof = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: "No file received" });
+    }
+
+    const proposal = await Proposal.findById(req.params.proposalId);
+    if (!proposal) {
+      return res.status(404).json({ message: "Proposal not found" });
+    }
+
+    const base64Content = req.file.buffer.toString("base64");
+    const mimeType = req.file.mimetype;
+    proposal.paymentProofUrl = `data:${mimeType};base64,${base64Content}`;
+    proposal.paymentStatus = "Under Verification";
+
+    await proposal.save();
+
+    res.json({
+      message: "Payment proof uploaded",
+      paymentProofUrl: proposal.paymentProofUrl,
+    });
+  } catch (error) {
+    console.error("Upload error:", error);
+    res.status(500).json({ message: "Upload failed", error: error.message });
+  }
+};
+
+export const downloadPaymentProof = async (req, res) => {
+  try {
+    const proposal = await Proposal.findById(req.params.id);
+    if (!proposal || !proposal.paymentProofUrl) {
+      return res.status(404).json({ message: "Payment proof not found" });
+    }
+
+    const dataUrl = proposal.paymentProofUrl;
+    const matches = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+    if (!matches) {
+      // Fallback if it's already a direct URL or something else
+      return res.redirect(dataUrl);
+    }
+
+    const contentType = matches[1];
+    const base64Data = matches[2];
+    const buffer = Buffer.from(base64Data, "base64");
+
+    res.setHeader("Content-Type", contentType);
+    res.send(buffer);
+  } catch (error) {
+    res.status(500).json({ message: "Failed to load payment proof", error: error.message });
   }
 };
 
@@ -238,5 +328,33 @@ export const addReviewComment = async (req, res) => {
     res.json({ message: "Comment added", proposal });
   } catch (error) {
     res.status(500).json({ message: "Failed to add comment", error: error.message });
+  }
+};
+
+/* ================= WITHDRAW PROPOSAL (Researcher) ================= */
+export const withdrawProposal = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const proposal = await Proposal.findById(id);
+    if (!proposal) return res.status(404).json({ message: "Proposal not found" });
+
+    // Only owner can withdraw
+    if (proposal.researcher.toString() !== req.user.id) {
+      return res.status(403).json({ message: "Unauthorized" });
+    }
+
+    // Allowed only if status == submitted
+    if (proposal.status !== "submitted") {
+      return res.status(400).json({ message: "Proposal cannot be withdrawn at this stage" });
+    }
+
+    proposal.status = "withdrawn";
+    proposal.withdrawnAt = new Date();
+    proposal.withdrawnBy = req.user.id;
+    await proposal.save();
+
+    res.json({ message: "Proposal withdrawn successfully", proposal });
+  } catch (error) {
+    res.status(500).json({ message: "Failed to withdraw proposal", error: error.message });
   }
 };

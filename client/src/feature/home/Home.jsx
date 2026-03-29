@@ -8,231 +8,172 @@ import {
   Mail,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Navigate } from "react-router-dom";
-
+import { useNavigate, Link } from "react-router-dom";
+import ContactAndFeedback from "../../components/shared/ContactAndFeedback";
 export default function Home() {
   const { user } = useAuth();
-
-  if (user?.role !== "researcher") {
-    return <Navigate to="/dashboard" replace />;
-  }
+  const navigate = useNavigate();
 
   return (
-    <div className="space-y-20">
+    <div className="space-y-16">
 
-      {/* HERO */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white p-10 shadow-lg">
-        <div className="max-w-3xl">
-          <Badge className="mb-4 bg-white/20 text-white">
+      {/* ── HERO ── */}
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#ede9ff] via-[#fce8f3] to-[#e0f7f1] p-10 border border-[#e5e1ff]">
+        <div className="max-w-2xl relative z-10">
+          <span className="inline-block mb-4 text-xs px-3 py-1 rounded-full bg-white/70 text-[#6d5ce8] border border-[#d4ccff] font-medium backdrop-blur-sm">
             Institutional Ethics Committee Platform
-          </Badge>
+          </span>
 
-          <h1 className="text-3xl md:text-4xl font-bold">
+          <h1 className="text-3xl md:text-4xl font-bold text-[#3d3654] leading-snug">
             Welcome{user?.name ? `, ${user.name}` : ""} 👋
           </h1>
 
-          <p className="mt-4 text-blue-100 text-lg">
+          <p className="mt-4 text-[#7c73a0] text-lg leading-relaxed">
             EthixPortal is a secure digital platform for managing IEC workflows —
             from research submission to ethical review, approval, and compliance.
           </p>
 
-          <div className="mt-6 flex flex-wrap gap-4">
-            <Button size="lg" className="bg-white text-blue-700 hover:bg-blue-50">
-              Submit New Proposal
-              <ArrowRight className="ml-2 h-4 w-4" />
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Button
+              size="lg"
+              className="bg-gradient-to-r from-[#a78bfa] to-[#8b7cf6] hover:from-[#9b72fb] hover:to-[#7c6de8] text-white rounded-xl shadow-sm font-semibold"
+              asChild
+            >
+              <Link to="/proposals/new">
+                Submit New Proposal
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Link>
             </Button>
 
             <Button
               size="lg"
               variant="outline"
-              className="bg-white text-blue-700 hover:bg-blue-50"
+              className="bg-white/80 border-[#e5e1ff] text-[#6d5ce8] hover:bg-white rounded-xl font-semibold"
+              asChild
             >
-              View Approved Research
+              <Link to="/documents">View Approved Research</Link>
             </Button>
           </div>
         </div>
 
-        <div className="absolute -right-24 -top-24 w-72 h-72 bg-white/10 rounded-full blur-3xl" />
+        {/* Decorative circles */}
+        <div className="absolute -right-16 -top-16 w-72 h-72 rounded-full bg-[#c4b8ff]/20 blur-3xl" />
+        <div className="absolute right-16 bottom-0 w-40 h-40 rounded-full bg-[#f9a8d4]/20 blur-2xl" />
       </section>
 
-      {/* QUICK ACTIONS */}
+      {/* ── QUICK ACTIONS ── */}
       <section>
-        <h2 className="text-xl font-semibold text-slate-800 mb-6">
-          Quick Actions
-        </h2>
+        <h2 className="text-lg font-bold text-[#3d3654] mb-5">Quick Actions</h2>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           <ActionCard
-            icon={<FileText className="h-5 w-5 text-blue-600" />}
+            icon={<FileText className="h-5 w-5 text-[#8b7cf6]" />}
+            iconBg="bg-[#ede9ff]"
             title="Submit Proposal"
             text="Create and submit a new research proposal for IEC review."
+            onClick={() => navigate("/proposals/new")}
           />
           <ActionCard
-            icon={<ClipboardCheck className="h-5 w-5 text-green-600" />}
+            icon={<ClipboardCheck className="h-5 w-5 text-[#2d7a65]" />}
+            iconBg="bg-[#e0f7f1]"
             title="Track Review Status"
             text="Monitor approval progress and reviewer feedback."
+            onClick={() => navigate("/documents")}
           />
           <ActionCard
-            icon={<Users className="h-5 w-5 text-purple-600" />}
+            icon={<Users className="h-5 w-5 text-[#a0366e]" />}
+            iconBg="bg-[#fce8f3]"
             title="Committee Activity"
             text="View assignments and committee decisions."
           />
         </div>
       </section>
 
-      {/* WORKFLOW */}
-      <section className="bg-slate-50 border border-slate-200 rounded-2xl p-8">
-        <h2 className="text-xl font-semibold text-slate-800 mb-2">
-          IEC Review Workflow
-        </h2>
-        <p className="text-slate-600 mb-8 max-w-2xl">
-          A transparent, auditable workflow aligned with ICMR and institutional
-          ethical guidelines.
+      {/* ── WORKFLOW ── */}
+      <section className="bg-white border border-[#e5e1ff] rounded-2xl p-8">
+        <h2 className="text-lg font-bold text-[#3d3654] mb-1">IEC Review Workflow</h2>
+        <p className="text-[#7c73a0] text-sm mb-7 max-w-xl">
+          A transparent, auditable workflow aligned with ICMR and institutional ethical guidelines.
         </p>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <WorkflowCard step="1" title="Submission" />
-          <WorkflowCard step="2" title="Ethical Review" />
-          <WorkflowCard step="3" title="Approval & Monitoring" />
-        </div>
-      </section>
-
-      {/* FEEDBACK / TESTIMONIALS */}
-      <section>
-        <h2 className="text-xl font-semibold text-slate-800 mb-6">
-          What Researchers Say
-        </h2>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <FeedbackCard
-            name="Dr. Ananya Rao"
-            role="Principal Investigator"
-            text="EthixPortal streamlined our IEC submissions and reduced approval time significantly."
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <WorkflowCard
+            step="1"
+            title="Submission"
+            text="Researcher submits a structured proposal with all required documentation."
+            color="lavender"
           />
-          <FeedbackCard
-            name="Dr. Rajesh Kumar"
-            role="IEC Reviewer"
-            text="The review workflow is transparent, structured, and audit-ready."
+          <WorkflowCard
+            step="2"
+            title="Ethical Review"
+            text="Assigned reviewers evaluate the proposal against IEC standards."
+            color="mint"
           />
-          <FeedbackCard
-            name="Dr. Sarah Johnson"
-            role="Clinical Researcher"
-            text="Tracking approvals and reviewer feedback is now effortless."
+          <WorkflowCard
+            step="3"
+            title="Approval & Monitoring"
+            text="Approved proposals receive clearance and remain under compliance monitoring."
+            color="rose"
           />
         </div>
       </section>
 
-      {/* SECURITY */}
-      <section>
-        <Card>
-          <CardContent className="flex gap-5 p-8">
-            <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-              <ShieldCheck className="h-6 w-6" />
-            </div>
-            <div>
-              <h3 className="text-xl font-semibold text-slate-800 mb-2">
-                Secure, Compliant & Audit-Ready
-              </h3>
-              <p className="text-slate-600 max-w-3xl">
-                All submissions, reviews, and approvals are securely logged,
-                time-stamped, and auditable for regulatory compliance.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </section>
-
-      {/* CONTACT US */}
-      <section className="bg-white border border-gray-200 rounded-2xl p-8 shadow-sm">
-        <div className="max-w-2xl">
-          <h2 className="text-xl font-semibold text-slate-800 mb-2">
-            Contact Us
-          </h2>
-          <p className="text-slate-600 mb-6">
-            Have questions or need support? Reach out to the IEC team.
-          </p>
-
-          <form className="space-y-4">
-            <Input placeholder="Your Name" />
-            <Input type="email" placeholder="Your Email" />
-            <Textarea placeholder="Your Message" rows={4} />
-
-            <Button className="bg-blue-600 hover:bg-blue-700">
-              <Mail className="h-4 w-4 mr-2" />
-              Send Message
-            </Button>
-          </form>
-        </div>
-      </section>
+      <ContactAndFeedback />
 
     </div>
   );
 }
 
-/* ----------------- SMALL COMPONENTS ----------------- */
+/* ── Sub-components ── */
 
-function ActionCard({ icon, title, text }) {
+function ActionCard({ icon, iconBg, title, text, onClick }) {
   return (
-    <Card className="hover:shadow-md transition">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-3">
-          {icon}
-          {title}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="text-sm text-slate-600">
-        {text}
-      </CardContent>
-    </Card>
+    <div
+      className="pastel-card p-6 cursor-pointer"
+      onClick={onClick}
+    >
+      <div className={`w-10 h-10 rounded-xl ${iconBg} flex items-center justify-center mb-4`}>
+        {icon}
+      </div>
+      <h3 className="text-sm font-bold text-[#3d3654] mb-1">{title}</h3>
+      <p className="text-xs text-[#7c73a0] leading-relaxed">{text}</p>
+    </div>
   );
 }
 
-function WorkflowCard({ step, title }) {
+function WorkflowCard({ step, title, text, color }) {
+  const styles = {
+    lavender: { badge: "bg-[#ede9ff] text-[#6d5ce8] border-[#d4ccff]", num: "text-[#8b7cf6]" },
+    mint: { badge: "bg-[#e0f7f1] text-[#2d7a65] border-[#b2edd9]", num: "text-[#059669]" },
+    rose: { badge: "bg-[#fce8f3] text-[#a0366e] border-[#f5bfde]", num: "text-[#db2777]" },
+  };
+  const s = styles[color];
   return (
-    <Card>
-      <CardHeader>
-        <Badge className="w-fit mb-2">Step {step}</Badge>
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent className="text-sm text-slate-600">
-        Detailed, structured, and auditable workflow step.
-      </CardContent>
-    </Card>
+    <div className="pastel-card p-6">
+      <span className={`inline-block text-xs px-2.5 py-0.5 rounded-full border font-semibold mb-3 ${s.badge}`}>
+        Step {step}
+      </span>
+      <h3 className="text-sm font-bold text-[#3d3654] mb-2">{title}</h3>
+      <p className="text-xs text-[#7c73a0] leading-relaxed">{text}</p>
+    </div>
   );
 }
 
 function FeedbackCard({ name, role, text }) {
   return (
-    <Card>
-      <CardContent className="p-6">
-        <div className="flex gap-1 mb-2 text-yellow-500">
-          <Star className="h-4 w-4 fill-yellow-400" />
-          <Star className="h-4 w-4 fill-yellow-400" />
-          <Star className="h-4 w-4 fill-yellow-400" />
-          <Star className="h-4 w-4 fill-yellow-400" />
-          <Star className="h-4 w-4 fill-yellow-400" />
-        </div>
-        <p className="text-sm text-slate-600 mb-4">
-          “{text}”
-        </p>
-        <div className="text-sm font-medium text-slate-800">
-          {name}
-        </div>
-        <div className="text-xs text-slate-500">
-          {role}
-        </div>
-      </CardContent>
-    </Card>
+    <div className="pastel-card p-6">
+      <div className="flex gap-0.5 mb-3">
+        {[...Array(5)].map((_, i) => (
+          <Star key={i} className="h-3.5 w-3.5 fill-[#fcd34d] text-[#fcd34d]" />
+        ))}
+      </div>
+      <p className="text-sm text-[#7c73a0] leading-relaxed mb-4">"{text}"</p>
+      <div className="text-sm font-semibold text-[#3d3654]">{name}</div>
+      <div className="text-xs text-[#a09ac0] mt-0.5">{role}</div>
+    </div>
   );
 }

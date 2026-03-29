@@ -1,352 +1,96 @@
-import { useEffect, useState } from "react";
-import {
-  Layers,
-  Users,
-  CheckCircle,
-  Clock,
-  Eye,
-  UserPlus
-} from "lucide-react";
-import { useNavigate } from "react-router-dom";
-import api from "../../api/axios";
-import { toast } from "sonner";
-
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow
-} from "@/components/ui/table";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-
-/* ================================================= */
+import { useState } from "react";
+import { LayoutDashboard, FileText, Megaphone, Inbox, LogOut } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
+import AdminProposals from "./admin/AdminProposals";
+import AdminDocuments from "./admin/AdminDocuments";
+import AdminAnnouncements from "./admin/AdminAnnouncements";
+import AdminQueries from "./admin/AdminQueries";
 
 export default function AdminDashboard() {
-  const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState(null);
+  const { logout } = useAuth();
+  const [activeTab, setActiveTab] = useState("dashboard");
 
-  const [proposals, setProposals] = useState([]);
-  const [reviewers, setReviewers] = useState([]);
-  const [assigning, setAssigning] = useState(null);
-  const [verifyId, setVerifyId] = useState(null);
+  const navItems = [
+    { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard className="h-5 w-5" /> },
+    { id: "documents", label: "Manage Documents", icon: <FileText className="h-5 w-5" /> },
+    { id: "announcements", label: "Manage Announcements", icon: <Megaphone className="h-5 w-5" /> },
+    { id: "queries", label: "Contact Queries", icon: <Inbox className="h-5 w-5" /> },
+  ];
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [statsRes, proposalsRes, reviewersRes] = await Promise.all([
-          api.get("/dashboard/admin"),
-          api.get("/admin/proposals"),
-          api.get("/admin/reviewers")
-        ]);
-
-        setStats(statsRes.data);
-        setProposals(proposalsRes.data);
-        setReviewers(reviewersRes.data);
-      } catch {
-        toast.error("Failed to load admin dashboard data");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchData();
-  }, []);
-
-  const handleVerify = async (proposalId) => {
-    try {
-      await api.post(`/admin/proposals/${proposalId}/verify`);
-      toast.success("Proposal verified and forwarded to Scrutiny");
-      setProposals(prev => prev.filter(p => p._id !== proposalId));
-    } catch {
-      toast.error("Failed to verify proposal");
-    } finally {
-      setVerifyId(null);
+  const renderContent = () => {
+    switch (activeTab) {
+      case "dashboard": return <AdminProposals />;
+      case "documents": return <AdminDocuments />;
+      case "announcements": return <AdminAnnouncements />;
+      case "queries": return <AdminQueries />;
+      default: return <AdminProposals />;
     }
   };
 
-  const assignReviewer = async (proposalId, reviewerIds) => {
-    try {
-      await api.post(`/admin/proposals/${proposalId}/assign-reviewers`, {
-        reviewers: reviewerIds
-      });
-
-      toast.success("Reviewers assigned successfully");
-
-      setProposals(prev => prev.filter(p => p._id !== proposalId));
-      setAssigning(null);
-    } catch {
-      toast.error("Failed to assign reviewers");
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="p-6 text-slate-600">
-        Loading admin dashboard…
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-10">
-
-      {/* ================= HEADER ================= */}
-      <section>
-        <h1 className="text-2xl font-semibold text-slate-800">
-          Admin Dashboard
-        </h1>
-        <p className="text-slate-600 text-sm mt-1">
-          System overview and reviewer assignment management.
-        </p>
-      </section>
-
-      {/* ================= STATS ================= */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard
-          title="Total Proposals"
-          value={stats.proposals.total}
-          icon={<Layers />}
-          color="blue"
-        />
-        <StatCard
-          title="Approved"
-          value={stats.proposals.approved}
-          icon={<CheckCircle />}
-          color="green"
-        />
-        <StatCard
-          title="Under Review"
-          value={stats.proposals.underReview}
-          icon={<Clock />}
-          color="amber"
-        />
-        <StatCard
-          title="Total Users"
-          value={stats.users.total}
-          icon={<Users />}
-          color="purple"
-        />
-      </section>
-
-      {/* ================= ASSIGNMENT TABLE ================= */}
-      <section>
-        <h2 className="text-lg font-semibold text-slate-800 mb-4">
-          Pending Reviewer Assignment
-        </h2>
-
-        <Card className="border border-gray-200 rounded-xl overflow-hidden p-0">
-          <Table>
-            <TableHeader className="bg-gray-50">
-              <TableRow className="h-auto">
-                <TableHead className="px-4 py-3 text-slate-600 w-1/4">
-                  Study Title
-                </TableHead>
-                <TableHead className="px-4 py-3 text-slate-600 w-1/4">
-                  Submitted On
-                </TableHead>
-                <TableHead className="px-4 py-3 text-slate-600 w-1/4">
-                  Status
-                </TableHead>
-                <TableHead className="px-4 py-3 text-slate-600 w-1/4">
-                  Actions
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-
-            <TableBody className="divide-y">
-              {proposals.length === 0 ? (
-                <TableRow className="h-auto">
-                  <TableCell
-                    colSpan={4}
-                    className="px-4 py-6 text-center text-slate-500"
-                  >
-                    No proposals awaiting assignment
-                  </TableCell>
-                </TableRow>
-              ) : (
-                proposals.map(p => (
-                  <TableRow
-                    key={p._id}
-                    className="h-auto hover:bg-gray-50 transition-colors"
-                  >
-                    <TableCell className="px-4 py-3 font-medium text-slate-800 align-middle">
-                      {p.administrative?.studyTitle || p.title}
-                    </TableCell>
-
-                    <TableCell className="px-4 py-3 text-slate-600 align-middle">
-                      {new Date(p.createdAt).toLocaleDateString()}
-                    </TableCell>
-
-                    <TableCell className="px-4 py-3 align-middle">
-                      <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-100 italic">
-                        {p.status.replace("_", " ")}
-                      </span>
-                    </TableCell>
-
-                    <TableCell className="px-4 py-3 align-middle">
-                      <div className="flex items-center justify-start gap-3">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title="View Proposal"
-                          className="hover:bg-slate-100"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            navigate(`/proposals/${p._id}`);
-                          }}
-                        >
-                          <Eye className="h-4 w-4 text-slate-500 hover:text-blue-600" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title="Verify & Forward to Scrutiny"
-                          className="hover:bg-slate-100"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            setVerifyId(p._id);
-                          }}
-                        >
-                          <CheckCircle className="h-4 w-4 text-green-600" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </Card>
-      </section>
-
-      {/* ================= MODAL ================= */}
-      {assigning && (
-        <AssignReviewerModal
-          proposal={assigning}
-          reviewers={reviewers}
-          onClose={() => setAssigning(null)}
-          onAssign={assignReviewer}
-        />
-      )}
-
-      <AlertDialog open={!!verifyId} onOpenChange={(open) => !open && setVerifyId(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Verify Proposal?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will verify the proposal and forward it to the Scrutiny Committee for further review.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => handleVerify(verifyId)}>
-              Verify & Forward
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
-  );
-}
-
-/* ================= SMALL COMPONENTS ================= */
-
-function StatCard({ title, value, icon, color }) {
-  const colors = {
-    blue: "bg-blue-50 text-blue-600",
-    green: "bg-green-50 text-green-600",
-    amber: "bg-amber-50 text-amber-600",
-    purple: "bg-purple-50 text-purple-600"
-  };
-
-  return (
-    <Card className="border border-gray-200 rounded-xl p-5 shadow-sm">
-      <div className="flex items-center justify-between">
-        <div
-          className={`w-10 h-10 rounded-lg flex items-center justify-center ${colors[color]}`}
-        >
-          {icon}
+    <div className="flex h-[calc(100vh-[var(--navbar-height,4rem)])] md:min-h-[calc(100vh-4rem)] bg-[#f8f7ff] border-t border-[#e5e1ff]">
+      {/* Sidebar */}
+      <aside className="hidden md:flex flex-col w-64 bg-white border-r border-[#e5e1ff] p-4 gap-2">
+        <div className="mb-4 px-2">
+          <h2 className="text-xs font-bold text-[#a09ac0] uppercase tracking-wider">Admin Control Panel</h2>
         </div>
-        <span className="text-2xl font-semibold text-slate-800">
-          <p>{value}</p>
-        </span>
-      </div>
-      <p className="text-md text-slate-600">{title}</p>
-    </Card>
-  );
-}
-
-/* ================= MODAL ================= */
-
-function AssignReviewerModal({ proposal, reviewers, onClose, onAssign }) {
-  const [selected, setSelected] = useState([]);
-
-  const toggle = (id) => {
-    setSelected(prev =>
-      prev.includes(id)
-        ? prev.filter(r => r !== id)
-        : [...prev, id]
-    );
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center">
-      <div className="bg-white rounded-xl w-full max-w-md p-6 space-y-4">
-
-        <h3 className="text-lg font-semibold text-slate-800">
-          Assign Reviewers
-        </h3>
-
-        <p className="text-sm text-slate-600">
-          Proposal:{" "}
-          <span className="font-medium">{proposal.title}</span>
-        </p>
-
-        <div className="max-h-60 overflow-y-auto space-y-2">
-          {reviewers.map(r => (
-            <label
-              key={r._id}
-              className="flex items-center gap-2 text-sm"
+        
+        <div className="flex-1 flex flex-col gap-1">
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              onClick={() => setActiveTab(item.id)}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+                activeTab === item.id 
+                  ? "bg-[#ede9ff] text-[#7c3aed]" 
+                  : "text-[#7c73a0] hover:bg-[#f0eeff] hover:text-[#3d3654]"
+              }`}
             >
-              <input
-                type="checkbox"
-                checked={selected.includes(r._id)}
-                onChange={() => toggle(r._id)}
-              />
-              {r.name} - <span className="text-slate-500 text-xs">{r.shortCode || "N/A"}</span> ({r.email})
-            </label>
+              {item.icon}
+              {item.label}
+            </button>
           ))}
         </div>
 
-        <div className="flex justify-end gap-3 pt-4">
-          <Button
-            variant="outline"
-            onClick={onClose}
+        <div className="pt-4 border-t border-[#e5e1ff] pb-10">
+          <button
+            onClick={logout}
+            className="flex items-center w-full gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-[#e11d48] hover:bg-[#fff1f2] transition-colors"
           >
-            Cancel
-          </Button>
-
-          <Button
-            disabled={selected.length === 0}
-            onClick={() => onAssign(proposal._id, selected)}
-          >
-            Assign
-          </Button>
+            <LogOut className="h-5 w-5" />
+            Logout
+          </button>
         </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <main className="flex-1 p-4 md:p-8 overflow-y-auto">
+        <div className="max-w-7xl mx-auto h-full pb-20">
+          {renderContent()}
+        </div>
+      </main>
+
+      {/* Mobile Bottom Bar navigation */}
+      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-[#e5e1ff] flex items-center justify-around p-2 z-50">
+        {navItems.map((item) => (
+          <button
+            key={item.id}
+            onClick={() => setActiveTab(item.id)}
+            className={`flex flex-col items-center gap-1 p-2 rounded-lg text-xs font-semibold ${
+              activeTab === item.id 
+                ? "text-[#7c3aed]" 
+                : "text-[#a09ac0]"
+            }`}
+          >
+            {item.icon}
+          </button>
+        ))}
+        <button
+          onClick={logout}
+          className="flex flex-col items-center gap-1 p-2 rounded-lg text-xs font-semibold text-[#e11d48]"
+        >
+          <LogOut className="h-5 w-5" />
+        </button>
       </div>
     </div>
   );

@@ -32,87 +32,87 @@ export const biologicalSampleSchema = z.object({
 
 
 
-export const proposalSchema = z.object({
-  administrative: z.object({
-    organization: z.string().min(1, "Organization required"),
-    iecName: z.string().min(1, "IEC name required"),
-    dateOfSubmission: z.string().refine((val) => !isNaN(Date.parse(val)), { message: "Invalid date" }),
-    reviewType: z.enum(["Exemption", "Expedited", "Full Committee"], { message: "Select review type" }),
-    studyTitle: z.string().min(1, "Study title required"),
-    shortTitle: z.string().optional(),
-    protocolNumber: z.string().optional(),
-    protocolVersion: z.string().optional(),
-    principalInvestigator: investigatorSchema,
-    coInvestigators: z.array(investigatorSchema).optional(),
-  }),
-  research: z.object({
-    studyType: z.array(z.string()).min(1, "Select at least one study type"),
-    studyDesign: z.enum(["", "interventional", "observational"], { message: "Select design" }),
-    studyDuration: z.number().min(1, "Duration must be at least 1 month"),
-    studySites: z.enum(["", "single", "multi"], { message: "Select sites" }),
-    siteDetails: z.array(siteDetailSchema).optional(),
-    fundingSource: z.enum(["", "self", "govt", "industry", "other"], { message: "Select funding" }),
-    fundingDetails: fundingDetailSchema.optional(),
-    sponsorDetails: z.string().optional(),
-    croDetails: z.string().optional(),
-    conflictOfInterest: z.boolean({ message: "Required" }),
-    conflictDetails: z.string().optional(),
-    insuranceCoverage: z.boolean({ message: "Required" }),
-    insuranceDetails: z.string().optional(),
-  }),
-  participant: z.object({
-    participantCount: z.number().min(1, "At least 1 participant"),
-    vulnerableGroups: z.array(z.string()).optional(),
-    inclusionCriteria: z.string().min(1, "Inclusion criteria required"),
-    exclusionCriteria: z.string().min(1, "Exclusion criteria required"),
-    recruitmentMethod: z.string().min(1, "Recruitment method required"),
-    interventionDetails: z.string().optional(),
-    dataCollectionMethods: z.array(z.string()).optional(),
-    riskAssessment: z.enum(["", "minimal", "low", "high"], { message: "Select risk" }),
-    benefitAssessment: z.enum(["", "direct", "indirect", "none"], { message: "Select benefit" }),
-    privacyMeasures: z.string().min(1, "Privacy measures required"),
-  }),
-  consentData: z.object({
-    waiverRequest: z.boolean().default(false),
-    waiverJustification: z.string().optional(),
-    consentProcess: z.string().optional(),
-    consentFormEnglish: z.string().optional(),
-    consentFormLocal: z.string().optional(),
-    avRecording: z.boolean().default(false),
-    avJustification: z.string().optional(),
-    dataSharing: z.enum(["", "none", "anonymized", "full"], { message: "Select data sharing plan" }),
-    sampleStorage: z.enum(["", "none", "short_term", "long_term", "biobank"], { message: "Select sample storage" }).optional(),
-  }).superRefine((data, ctx) => {
-    if (data.waiverRequest) {
-      if (!data.waiverJustification || data.waiverJustification.length < 1) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "Justification required for waiver",
-          path: ["waiverJustification"],
-        });
-      }
-    } else {
-      if (!data.consentProcess || data.consentProcess.length < 1) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "Consent process description required",
-          path: ["consentProcess"],
-        });
-      }
-    }
+export const sectionLocationSchema = z.object({
+  location: z.string().min(1, "Location is required"),
+  details: z.string().optional(),
+});
 
-    if (data.avRecording) {
-      if (!data.avJustification || data.avJustification.length < 1) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "Justification required for AV recording",
-          path: ["avJustification"],
-        });
-      }
-    }
+export const proposalSchema = z.object({
+  administrative: z.any().optional(),
+  research: z.any().optional(),
+  participant: z.any().optional(),
+  consentData: z.any().optional(),
+  declaration: z.any().optional(),
+
+  sectionA: z.object({
+    nameOfOrganization: z.string().min(1, "Name of Organization is required"),
+    nameOfEthicsCommittee: z.string().min(1, "Name of Ethics Committee is required"),
+    nameOfPrincipalInvestigator: z.string().min(1, "Name of Principal Investigator is required"),
+    departmentDivision: z.string().min(1, "Department / Division is required"),
+    dateOfSubmission: z.string().refine((val) => !isNaN(Date.parse(val)), { message: "Invalid date" }),
+    typeOfResearch: z.array(z.string()).min(1, "Select at least one type of research"),
+    typeOfReviewRequested: z.string().min(1, "Select type of review requested"),
+    titleOfTheStudy: z.string().min(1, "Title of the Study is required"),
+    acronymShortTitle: z.string().optional(),
+    protocolNumber: z.string().optional(),
+    versionNumber: z.string().optional(),
+    piStudiesCount: z.union([z.string(), z.number()]).optional(),
+    coPiStudiesCount: z.union([z.string(), z.number()]).optional(),
+    durationOfStudy: z.string().min(1, "Duration of the Study is required"),
   }),
-  declaration: z.object({
-    agree: z.literal(true, { errorMap: () => ({ message: "You must agree to the declaration" }) }),
-    signatureFile: z.string().optional().or(z.literal("")),
+  sectionB: z.object({
+    totalEstimatedBudget: z.union([z.number(), z.string()]).optional(),
+    budgetAtSite: z.union([z.number(), z.string()]).optional(),
+    budgetInIndia: z.union([z.number(), z.string()]).optional(),
+    budgetGlobally: z.union([z.number(), z.string()]).optional(),
+    sponsorDetails: z.string().optional(),
+    financialSupport: z.union([z.number(), z.string()]).optional(),
+    grants: z.union([z.number(), z.string()]).optional(),
+    industrySponsorship: z.union([z.number(), z.string()]).optional(),
+    institutionalFunding: z.union([z.number(), z.string()]).optional(),
+    selfFunding: z.union([z.number(), z.string()]).optional(),
+  }).optional(),
+  sectionC: z.object({
+    backgroundOfStudy: z.string().min(1, "Background of Study is required"),
+    scientificRationale: z.string().min(1, "Scientific Rationale is required"),
+    studyObjectives: z.string().min(1, "Study Objectives is required"),
+    hypothesis: z.string().optional(),
+    expectedOutcomes: z.string().min(1, "Expected Outcomes is required"),
+    relevanceOfStudy: z.string().min(1, "Relevance of Study is required"),
   }),
+  sectionD: z.object({
+    studyDesign: z.string().min(1, "Study Design is required"),
+    sampleSize: z.string().min(1, "Sample Size is required"),
+    samplingTechnique: z.string().min(1, "Sampling Technique is required"),
+    inclusionCriteria: z.string().min(1, "Inclusion Criteria is required"),
+    exclusionCriteria: z.string().min(1, "Exclusion Criteria is required"),
+    studyProcedures: z.string().min(1, "Study Procedures is required"),
+    interventionDetails: z.string().optional(),
+    dataCollectionMethods: z.string().min(1, "Data Collection Methods is required"),
+    studyDuration: z.string().min(1, "Study Duration is required"),
+    studyLocation: z.array(sectionLocationSchema).optional(),
+  }),
+  sectionE: z.object({
+    riskToParticipants: z.string().min(1, "Risk to Participants is required"),
+    benefitsToParticipants: z.string().min(1, "Benefits to Participants is required"),
+    compensation: z.string().min(1, "Compensation is required"),
+    confidentialityMeasures: z.string().min(1, "Confidentiality Measures is required"),
+    dataStorage: z.string().min(1, "Data Storage is required"),
+    privacyProtection: z.string().min(1, "Privacy Protection is required"),
+    adverseEventManagement: z.string().min(1, "Adverse Event Management is required"),
+    safetyMonitoring: z.string().min(1, "Safety Monitoring is required"),
+    publicationPlans: z.string().min(1, "Publication Plans is required"),
+    benefitSharing: z.string().min(1, "Benefit Sharing is required"),
+    intellectualPropertyRights: z.string().min(1, "Intellectual Property Rights is required"),
+  }),
+  sectionF: z.object({
+    coverLetter: z.string().min(1, "Cover Letter is required"),
+    cvInvestigators: z.string().min(1, "CV of all Investigators is required"),
+    ecFeeReceipt: z.string().optional(),
+    otherAdminDocs: z.string().optional(),
+    detailedProtocol: z.string().min(1, "Copy of the Detailed Protocol is required"),
+    investigatorsBrochure: z.string().optional(),
+    pisIcf: z.string().min(1, "Participant Information Sheet and Informed Consent Form required"),
+    otherProposalDocs: z.string().optional(),
+  })
 });
